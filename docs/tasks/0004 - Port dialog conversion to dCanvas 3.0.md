@@ -1,7 +1,7 @@
 ---
 epic: "[[EPIC-0001 - dCanvas 3.0 Reference Library and Migration]]"
 parent:
-status: Postponed
+status: Obsolete
 priority:
 blocked by:
   - "[[0001 - dCanvas 3.0 types and IO with preservation]]"
