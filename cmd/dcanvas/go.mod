@@ -12,7 +12,7 @@ require (
 	github.com/charmbracelet/bubbletea v1.3.11
 	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/mattn/go-runewidth v0.0.34
-	github.com/sbtlocalization/dcanvas v1.1.2
+	github.com/sbtlocalization/dcanvas v1.1.3
 	github.com/spf13/cobra v1.10.2
 	golang.org/x/term v0.49.0
 )

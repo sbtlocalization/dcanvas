@@ -1,7 +1,7 @@
 ---
 epic:
 parent:
-status: To do
+status: Done
 priority: 2
 blocked by:
   - "[[0028 - Expose layout strategies for visual comparison]]"
@@ -93,7 +93,7 @@ Before tagging, prove that the library module can be packaged: tests run inside 
 
 # Acceptance criteria
 
-- [ ] Before the tag is created, the module at the commit to be tagged is shown to package into a Go module zip, with no non-portable file names.
-- [ ] The library is tagged `v1.1.3` and `Version` is still `"1.1"`.
-- [ ] The CLI module depends on `v1.1.3` and builds with `GOWORK=off`.
-- [ ] `just ci` passes.
+- [x] Before the tag is created, the module at the commit to be tagged is shown to package into a Go module zip, with no non-portable file names.
+- [x] The library is tagged `v1.1.3` and `Version` is still `"1.1"`.
+- [x] The CLI module depends on `v1.1.3` and builds with `GOWORK=off`.
+- [x] `just ci` passes.
