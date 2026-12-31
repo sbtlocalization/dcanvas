@@ -35,22 +35,21 @@ func execute(args ...string) error {
 	return root.Execute()
 }
 
-// runLayoutToTemp copies the input testdata to a temp file with the given
-// extension, runs the CLI's layout command against it, and returns the output
-// bytes. Driving through execute() exercises the tool end-to-end.
-func runLayoutToTemp(t *testing.T, inputName, ext string) []byte {
+// runLayoutToTemp copies a fixture to a temp file with the given extension,
+// runs the layout command against it, and returns the output bytes.
+func runLayoutToTemp(t *testing.T, fixture, ext string, flags ...string) []byte {
 	t.Helper()
-	src, err := os.ReadFile("testdata/input.d.canvas")
+	src, err := os.ReadFile(filepath.Join("testdata", fixture))
 	if err != nil {
 		t.Fatalf("read input fixture: %v", err)
 	}
 	dir := t.TempDir()
-	inPath := filepath.Join(dir, inputName+ext)
+	inPath := filepath.Join(dir, "in"+ext)
 	if err := os.WriteFile(inPath, src, 0o644); err != nil {
 		t.Fatalf("write temp input: %v", err)
 	}
 	outPath := filepath.Join(dir, "out"+ext)
-	if err := execute("layout", "-o", outPath, inPath); err != nil {
+	if err := execute(append([]string{"layout", "-o", outPath, inPath}, flags...)...); err != nil {
 		t.Fatalf("run layout: %v", err)
 	}
 	got, err := os.ReadFile(outPath)
@@ -61,7 +60,7 @@ func runLayoutToTemp(t *testing.T, inputName, ext string) []byte {
 }
 
 func TestLayoutCLI_Golden(t *testing.T) {
-	got := runLayoutToTemp(t, "in", ".d.canvas")
+	got := runLayoutToTemp(t, "input.d.canvas", ".d.canvas")
 
 	if *update {
 		if err := os.WriteFile(goldenPath, got, 0o644); err != nil {
@@ -91,7 +90,7 @@ func anyNodeMoved(t *testing.T, doc map[string]any) bool {
 }
 
 func TestLayoutCLI_PositionsAndPreserves(t *testing.T) {
-	got := runLayoutToTemp(t, "in", ".d.canvas")
+	got := runLayoutToTemp(t, "input.d.canvas", ".d.canvas")
 
 	var doc map[string]any
 	if err := json.Unmarshal(got, &doc); err != nil {
@@ -116,7 +115,7 @@ func TestLayoutCLI_PositionsAndPreserves(t *testing.T) {
 func TestLayoutCLI_AcceptsBothExtensions(t *testing.T) {
 	for _, ext := range []string{".d.canvas", ".dcanvas"} {
 		t.Run(ext, func(t *testing.T) {
-			runLayoutToTemp(t, "in", ext) // fails the test if execute() errors
+			runLayoutToTemp(t, "input.d.canvas", ext) // fails the test if execute() errors
 		})
 	}
 }
@@ -176,20 +175,11 @@ func TestLayoutCLI_LayoutFailureWritesNothing(t *testing.T) {
 	}
 }
 
-func TestLayoutCLI_LoopStrategy(t *testing.T) {
-	// loop-only.d.canvas has a single loop edge: cut drops it (no-op, nodes stay
-	// at the origin); dfs lays it out (at least one node moves).
-	anyMoved := func(loopVal string) bool {
-		dir := t.TempDir()
-		in := copyFixture(t, dir, "loop-only.d.canvas")
-		out := filepath.Join(dir, "out.d.canvas")
-		if err := execute("layout", "--loop", loopVal, "-o", out, in); err != nil {
-			t.Fatalf("run --loop %s: %v", loopVal, err)
-		}
-		b, err := os.ReadFile(out)
-		if err != nil {
-			t.Fatalf("read output: %v", err)
-		}
+func TestLayoutCLI_Shape(t *testing.T) {
+	// Only full lays out the fixture's single marked loop edge.
+	anyMoved := func(t *testing.T, shape string) bool {
+		t.Helper()
+		b := runLayoutToTemp(t, "loop-only.d.canvas", ".d.canvas", "--shape", shape)
 		var doc map[string]any
 		if err := json.Unmarshal(b, &doc); err != nil {
 			t.Fatalf("parse output: %v", err)
@@ -197,11 +187,25 @@ func TestLayoutCLI_LoopStrategy(t *testing.T) {
 		return anyNodeMoved(t, doc)
 	}
 
-	if anyMoved("cut") {
-		t.Error("--loop cut should drop the loop edge and leave nodes at the origin")
+	for _, shape := range []string{"full", "dag", "deepest-tree", "first-tree"} {
+		t.Run(shape, func(t *testing.T) {
+			if got, want := anyMoved(t, shape), shape == "full"; got != want {
+				t.Errorf("nodes moved = %t, want %t", got, want)
+			}
+		})
 	}
-	if !anyMoved("dfs") {
-		t.Error("--loop dfs should lay out the loop edge and move at least one node")
+}
+
+func TestLayoutCLI_DeepestTreeIsDefault(t *testing.T) {
+	result := func(flags ...string) []byte {
+		return runLayoutToTemp(t, "input.d.canvas", ".d.canvas", flags...)
+	}
+	deepest := result("--shape", "deepest-tree")
+	if !bytes.Equal(result(), deepest) {
+		t.Error("omitting --shape should use deepest-tree")
+	}
+	if bytes.Equal(result("--shape", "first-tree"), deepest) {
+		t.Error("first-tree and deepest-tree should choose different parents on the fixture")
 	}
 }
 
@@ -227,8 +231,29 @@ func TestLayoutCLI_PreservesInputVersion(t *testing.T) {
 	}
 }
 
-func TestLayoutCLI_RejectsUnknownLoopStrategy(t *testing.T) {
-	if err := execute("layout", "--loop", "spiral", "canvas.d.canvas"); err == nil {
-		t.Error("expected an error for an unknown --loop value")
+func TestLayoutCLI_RejectsInvalidShapeWithoutWriting(t *testing.T) {
+	for _, flag := range [][]string{{"--shape", "spiral"}, {"--loop", "cut"}} {
+		t.Run(flag[0], func(t *testing.T) {
+			dir := t.TempDir()
+			in := copyFixture(t, dir, "input.d.canvas")
+			out := filepath.Join(dir, "out.d.canvas")
+			if err := execute(append([]string{"layout", "-o", out, in}, flag...)...); err == nil {
+				t.Fatalf("expected an error for %v", flag)
+			}
+			if _, err := os.Stat(out); !os.IsNotExist(err) {
+				t.Errorf("invalid flag should not write output; stat error = %v", err)
+			}
+			if err := execute(append([]string{"layout", in}, flag...)...); err == nil {
+				t.Fatalf("expected an in-place error for %v", flag)
+			}
+			original, err := os.ReadFile("testdata/input.d.canvas")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(in)
+			if err != nil || !bytes.Equal(got, original) {
+				t.Errorf("invalid flag should leave input untouched; read error = %v", err)
+			}
+		})
 	}
 }

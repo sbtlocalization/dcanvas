@@ -27,35 +27,31 @@ func newLayoutCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "layout <input>",
 		Short: "Auto-layout a canvas and write it back",
-		Long: `Read a .d.canvas (or .dcanvas) file, validate it, assign node positions
-with the chosen loop strategy, and write the result back.
-
-Without -o the input file is overwritten in place. The input's version and any
-fields the tool does not touch (including Layer 2 project fields) are preserved.`,
+		Long:  `Reposition the nodes of a dialogue without changing its connections or content.`,
 		Example: `  Lay out a file in place:
     dcanvas layout dialogue.d.canvas
 
-  Write to a separate file, keeping loop edges in the graph:
-    dcanvas layout --loop dfs -o out.d.canvas dialogue.d.canvas`,
+  Write to a separate file, letting every edge influence positions:
+    dcanvas layout --shape full -o out.d.canvas dialogue.d.canvas`,
 		Args: cobra.ExactArgs(1),
 		RunE: runLayout,
 	}
 
 	cmd.Flags().StringP("output", "o", "", "output file `path` (default: overwrite the input)")
-	cmd.Flags().String("loop", "cut", "loop-edge strategy: cut or dfs")
+	cmd.Flags().String("shape", defaultShapeName, "graph `shape` for positioning: "+layoutShapeNames())
 	cmd.MarkFlagFilename("output", "d.canvas", "dcanvas")
 
 	return cmd
 }
 
 // runLayout reads the input canvas, validates it, lays it out with the chosen
-// strategy, and writes it back. It fails loudly and writes no output when the
+// shape, and writes it back. It fails loudly and writes no output when the
 // input is invalid or layout fails.
 func runLayout(cmd *cobra.Command, args []string) error {
 	output, _ := cmd.Flags().GetString("output")
-	loop, _ := cmd.Flags().GetString("loop")
+	shapeFlag, _ := cmd.Flags().GetString("shape")
 
-	strategy, err := loopStrategy(loop)
+	shape, err := layoutShape(shapeFlag)
 	if err != nil {
 		return err
 	}
@@ -75,7 +71,7 @@ func runLayout(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("invalid canvas %s:\n%w", in, err)
 	}
 
-	if err := layoutFn(c, layout.WithLoopStrategy(strategy)); err != nil {
+	if err := layoutFn(c, layout.WithShape(shape)); err != nil {
 		return fmt.Errorf("layout %s: %w", in, err)
 	}
 
@@ -86,16 +82,33 @@ func runLayout(cmd *cobra.Command, args []string) error {
 	return writeCanvas(dst, c)
 }
 
-// loopStrategy maps the --loop flag value to a layout strategy.
-func loopStrategy(v string) (layout.LoopStrategy, error) {
-	switch v {
-	case "cut":
-		return layout.LoopCut, nil
-	case "dfs":
-		return layout.LoopDFS, nil
-	default:
-		return layout.LoopCut, fmt.Errorf("unknown --loop %q (want \"cut\" or \"dfs\")", v)
+const defaultShapeName = "deepest-tree"
+
+var layoutShapes = []struct {
+	name  string
+	shape layout.Shape
+}{
+	{"full", layout.ShapeFull},
+	{"dag", layout.ShapeDAG},
+	{defaultShapeName, layout.ShapeDeepestTree},
+	{"first-tree", layout.ShapeFirstTree},
+}
+
+func layoutShapeNames() string {
+	names := make([]string, 0, len(layoutShapes))
+	for _, choice := range layoutShapes {
+		names = append(names, choice.name)
 	}
+	return strings.Join(names, ", ")
+}
+
+func layoutShape(v string) (layout.Shape, error) {
+	for _, choice := range layoutShapes {
+		if choice.name == v {
+			return choice.shape, nil
+		}
+	}
+	return 0, fmt.Errorf("unknown --shape %q (want one of: %s)", v, layoutShapeNames())
 }
 
 // acceptedExts are the format's file extensions: the default .d.canvas and the

@@ -37,7 +37,8 @@ Preservation is prefix-blind: every unknown field survives a round-trip, whateve
 - **Reply** (`d-kind: "reply"`) — the player's *own* utterance. **A reply is always a node.**
 - **Choice** — what the player *sees and picks* from a menu. It rides on the **edge `label`**, not on a node. A choice is either a shortened paraphrase of the target reply, or coincides with it.
   - Consequence: "is the player choice a node or an edge?" has no single answer across projects. The *reply* is always a node; the *choice* is edge text. This is why text placement is split between `node.text` and `edge.label`.
-- **`d-kind`** — a **closed** vocabulary, understood by every tool. Nodes: `line` / `reply` (rendering hints only). Edges: `normal` / `loop`. `loop` is largely a rendering hint, but layout also reads it: by default the library **excludes `loop` (back-)edges from positioning** so a cyclic dialogue still lays out as a clean top-down tree (configurable — see [[ADR-0009 - Layout may read x-kind and the loop strategy is configurable|ADR-0009]]).
+- **`d-kind`** — a **closed** vocabulary, understood by every tool. Nodes: `line` / `reply` (rendering hints only). Edges: `normal` / `loop`. A `loop` marks a transition back to an earlier node; by default it is excluded from positioning, not from the dialogue.
+- **Layout graph shape** — the subset of dialogue edges used for positioning. The default is the **deepest tree**: no cycles, and only the incoming edge from the deepest branch at each convergence (see [[ADR-0019 - Choose layout graph shapes and engine controls|ADR-0019]]).
 - **`d-role`** — an **open** free-string label, defined per project (e.g. `state`, `transition`, `paraphrase`). Generic tools ignore it; a viewer may map `role → style`.
 - **Canvas id vs domain id** — two distinct identifiers:
   - `id` — unique *within the file*; edges reference it. The "canvas" id.

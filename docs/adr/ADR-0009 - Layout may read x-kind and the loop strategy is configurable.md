@@ -1,7 +1,7 @@
 ---
-adr-status: Accepted
+adr-status: Superseded
 supersedes: "[[ADR-0006 - Layout belongs to the dCanvas library]]"
-superseded-by:
+superseded-by: "[[ADR-0019 - Choose layout graph shapes and engine controls|ADR-0019]]"
 ---
 
 # Layout may read x-kind, and the loop strategy is configurable

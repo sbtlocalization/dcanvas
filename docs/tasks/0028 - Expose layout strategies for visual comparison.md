@@ -1,7 +1,7 @@
 ---
 epic:
 parent:
-status: To do
+status: Done
 priority: 2
 blocked by:
 kind: Task
@@ -150,18 +150,20 @@ A comparison command or recipe, CLI flags for the engine controls, showing route
 
 Before the task is closed, the maintainer looks at the new default layout of one of their own real dialogues and accepts it. Hence `HITL`.
 
+The maintainer accepted the default layout of the Kaidan dialogue and the documented limitation that `ShapeFull` can yield different positions across runs for reciprocal edges; see [[ADR-0019 - Choose layout graph shapes and engine controls|ADR-0019]].
+
 # Acceptance criteria
 
-- [ ] `Layout` with no options behaves as `ShapeDeepestTree` with the default value of every control in the table.
-- [ ] A test with branches of unequal depth shows that `ShapeDeepestTree` keeps the incoming edge from the deeper branch, and a tie keeps the first edge in document order.
-- [ ] A test shows that `ShapeFirstTree` keeps the first incoming edge in document order even when another source is deeper.
-- [ ] Tests show that an unmarked cycle is removed under `ShapeDAG` and both tree shapes, including a canvas where an unmarked back-edge leads to the start, and that the back-edge is never the edge kept.
-- [ ] Tests show that `ShapeFull` keeps every edge and that `ShapeDAG` keeps every incoming edge of a convergence node.
-- [ ] A test shows that after layout under any shape the canvas has the same edges with the same `d-kind` values as before; only node positions change.
-- [ ] Every option and value in the table can be selected, and each runs without error on a canvas that has both a cycle and a convergence.
-- [ ] The default layout produces no overlapping nodes.
-- [ ] The loop-strategy type, values and option are gone, and no engine type appears in an exported signature.
-- [ ] `dcanvas layout --shape` accepts the four values, `--loop` is gone, and the CLI tests and golden output are updated.
-- [ ] A new ADR supersedes ADR-0009, ADR-0009 is marked superseded, and `CONTEXT.md` matches the new behaviour.
-- [ ] `just ci` passes.
-- [ ] The maintainer has looked at the default layout of a real dialogue and accepted it.
+- [x] `Layout` with no options behaves as `ShapeDeepestTree` with the default value of every control in the table.
+- [x] A test with branches of unequal depth shows that `ShapeDeepestTree` keeps the incoming edge from the deeper branch, and a tie keeps the first edge in document order.
+- [x] A test shows that `ShapeFirstTree` keeps the first incoming edge in document order even when another source is deeper.
+- [x] Tests show that an unmarked cycle is removed under `ShapeDAG` and both tree shapes, including a canvas where an unmarked back-edge leads to the start, and that the back-edge is never the edge kept.
+- [x] Tests show that `ShapeFull` keeps every edge and that `ShapeDAG` keeps every incoming edge of a convergence node.
+- [x] A test shows that after layout under any shape the canvas has the same edges with the same `d-kind` values as before; only node positions change.
+- [x] Every option and value in the table can be selected, and each runs without error on a canvas that has both a cycle and a convergence.
+- [x] The default layout produces no overlapping nodes.
+- [x] The loop-strategy type, values and option are gone, and no engine type appears in an exported signature.
+- [x] `dcanvas layout --shape` accepts the four values, `--loop` is gone, and the CLI tests and golden output are updated.
+- [x] A new ADR supersedes [[ADR-0009 - Layout may read x-kind and the loop strategy is configurable|ADR-0009]], the old decision is marked superseded, and `CONTEXT.md` matches the new behaviour.
+- [x] `just ci` passes.
+- [x] The maintainer has looked at the default layout of a real dialogue and accepted it.

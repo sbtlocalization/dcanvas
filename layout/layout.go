@@ -9,9 +9,8 @@
 // It is a separate package from dcanvas so that the core format library (types,
 // IO, preservation) carries no third-party dependency: the layout engine
 // (currently github.com/nulab/autog) is quarantined here behind an
-// engine-neutral boundary. The public API — Layout, LoopStrategy, LoopCut,
-// LoopDFS, WithLoopStrategy — exposes no engine types, so the engine can be
-// replaced later without breaking callers (see ADR-0009 and ADR-0011).
+// engine-neutral boundary. The public API exposes no engine types, so the
+// engine can be replaced later without breaking callers.
 package layout
 
 import (
@@ -22,44 +21,11 @@ import (
 	"github.com/sbtlocalization/dcanvas"
 )
 
-// LoopStrategy controls how loop (cyclic) edges participate in layout.
-type LoopStrategy int
-
-const (
-	// LoopCut excludes edges marked d-kind:loop from the layout graph, so the
-	// remaining (acyclic) graph lays out as a clean top-down dialogue tree with
-	// the entry node on top. This is the default and matches how the original
-	// sbt-infinity export positioned nodes. Loop edges still appear in the
-	// encoded canvas; they are only ignored while computing positions.
-	LoopCut LoopStrategy = iota
-
-	// LoopDFS keeps every edge in the layout graph and breaks cycles with a
-	// depth-first edge reversal. Loop edges then influence positions (and are
-	// routed back up through the layers), which can push their endpoints aside.
-	LoopDFS
-)
-
-// Option configures Layout.
-type Option func(*config)
-
-type config struct {
-	loops LoopStrategy
-}
-
-// WithLoopStrategy selects how loop (cyclic) edges are handled during layout.
-// The default is LoopCut.
-func WithLoopStrategy(s LoopStrategy) Option {
-	return func(cfg *config) { cfg.loops = s }
-}
-
 // Layout assigns positions to the canvas's nodes with a generic layered
 // auto-layout. It reads node Width/Height and edge FromNode/ToNode, and writes
 // back only each node's X and Y.
 //
-// By default (LoopCut) it reads the Layer 1 field d-kind to drop loop edges
-// from the layout graph, producing a clean top-down tree; pass
-// WithLoopStrategy(LoopDFS) to instead lay out every edge and break cycles
-// depth-first. Either way, cycles never crash layout.
+// The default shape is ShapeDeepestTree; see WithShape for alternatives.
 //
 // Layout is a best-effort, optional operation: a canvas can be encoded with
 // hand-set positions without ever calling it. An empty graph, or one with no
@@ -71,7 +37,7 @@ func WithLoopStrategy(s LoopStrategy) Option {
 // while nothing moved. Nodes not referenced by any layout edge are left where
 // they are (autog only places connected nodes).
 func Layout(c *dcanvas.Canvas, opts ...Option) (err error) {
-	cfg := config{loops: LoopCut}
+	cfg := defaultConfig()
 	for _, o := range opts {
 		o(&cfg)
 	}
@@ -89,14 +55,7 @@ func Layout(c *dcanvas.Canvas, opts ...Option) (err error) {
 		sizes[n.ID] = graph.Size{W: float64(n.Width), H: float64(n.Height)}
 	}
 
-	// Build the layout edge set, dropping d-kind:loop edges under LoopCut.
-	layoutEdges := make([][]string, 0, len(c.Edges))
-	for _, e := range c.Edges {
-		if cfg.loops == LoopCut && e.Kind == dcanvas.KindLoop {
-			continue
-		}
-		layoutEdges = append(layoutEdges, []string{e.FromNode, e.ToNode})
-	}
+	layoutEdges := edgesForShape(c, cfg.shape)
 	if len(layoutEdges) == 0 {
 		return nil // nothing to lay out; leave positions as-is
 	}
@@ -109,16 +68,8 @@ func Layout(c *dcanvas.Canvas, opts ...Option) (err error) {
 		}
 	}()
 
-	res := autog.Layout(
-		graph.EdgeSlice(layoutEdges),
-		autog.WithNodeSize(sizes),
-		autog.WithLayerSpacing(200),
-		// Depth-first cycle breaking reverses true back-edges (found by a DFS
-		// from source nodes), preserving the natural top-down hierarchy. It is
-		// a safety net for any residual cycle after LoopCut, and the cycle
-		// resolver for LoopDFS; the default greedy breaker tangles dialogues.
-		autog.WithCycleBreaking(autog.CycleBreakingDepthFirst),
-	)
+	engineOptions := append(cfg.engineOptions(), autog.WithNodeSize(sizes))
+	res := autog.Layout(graph.EdgeSlice(layoutEdges), engineOptions...)
 	for _, n := range res.Nodes {
 		if cn, ok := nodesByID[n.ID]; ok {
 			cn.X = int(n.X)
