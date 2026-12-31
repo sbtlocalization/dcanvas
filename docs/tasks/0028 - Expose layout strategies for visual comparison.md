@@ -86,9 +86,9 @@ views:
 
 # What to build
 
-**Step 0, its own commit before any other change:** update `autog` from 0.12.0 to 0.13.0 in both Go modules (the library and the CLI), with a commit message in the style of the earlier "Update `autog` to 0.12.0". 0.13.0 is the baseline for everything below. Its set of public options is the same as in 0.12.0, but the handling of parallel edges, Brandes-Köpf positioning and two edge routers changed, so node positions may differ from 0.12.0.
+The baseline is `autog` 0.13.0, which both Go modules already require. Its set of public options is the same as in 0.12.0, but the handling of parallel edges, Brandes-Köpf positioning and two edge routers changed, so node positions may differ from what `v1.1.2` produces.
 
-**Then** redesign the public API of the reference layout package so that the maintainer can choose the shape of the graph the engine sees, tune the engine, and compare the results by eye. The maintainer is the only consumer of the library, so backward compatibility is **not** a constraint: the loop-strategy type, its values and its option are removed, not deprecated. The default layout changes on purpose. The API stays engine-neutral as required by [[ADR-0011 - An in-repo reference CLI is a round-tripping consumer and the layout engine stays swappable|ADR-0011]]: the package's own types, no engine types. The format and the schema do not change; this is a library-only change under [[ADR-0016 - The module version follows the format version and library-only changes go into the patch|ADR-0016]], released by [[0029 - Release v1.1.3]].
+Redesign the public API of the reference layout package so that the maintainer can choose the shape of the graph the engine sees, tune the engine, and compare the results by eye. The maintainer is the only consumer of the library, so backward compatibility is **not** a constraint: the loop-strategy type, its values and its option are removed, not deprecated. The default layout changes on purpose. The API stays engine-neutral as required by [[ADR-0011 - An in-repo reference CLI is a round-tripping consumer and the layout engine stays swappable|ADR-0011]]: the package's own types, no engine types. The format and the schema do not change; this is a library-only change under [[ADR-0016 - The module version follows the format version and library-only changes go into the patch|ADR-0016]], released by [[0029 - Release v1.1.3]].
 
 ## Graph shape
 
@@ -152,7 +152,6 @@ Before the task is closed, the maintainer looks at the new default layout of one
 
 # Acceptance criteria
 
-- [ ] Both Go modules require `autog` 0.13.0, updated in its own commit that precedes the rest of the work.
 - [ ] `Layout` with no options behaves as `ShapeDeepestTree` with the default value of every control in the table.
 - [ ] A test with branches of unequal depth shows that `ShapeDeepestTree` keeps the incoming edge from the deeper branch, and a tie keeps the first edge in document order.
 - [ ] A test shows that `ShapeFirstTree` keeps the first incoming edge in document order even when another source is deeper.
